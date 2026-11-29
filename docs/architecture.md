@@ -112,7 +112,7 @@ sequenceDiagram
 
 | Folder | What is in it |
 |---|---|
-| `apworld/palworld/` | The APWorld: `__init__.py` (the world and its rules), `levels.py` (the tuning numbers and the level climb), `map_plan.py` (the locks and pieces in the seed), `checks.py` (which checks and items the seed has), `options.py`, `data.py` (items and locations), `game_data.py` (generated), `docs/` (the game page and setup guide), `test/` |
+| `apworld/palworld/` | The APWorld: `__init__.py` (the world and its rules), `levels.py` (the tuning numbers and the level climb), `map_plan.py` (the locks and pieces in the seed), `checks.py` (which checks and items the seed has), `tracker.py` (Universal Tracker without a YAML), `options.py`, `data.py` (items and locations), `game_data.py` (generated), `docs/` (the game page and setup guide), `test/` |
 | `cppmod/APConnector/` | The C++ mod: `src/`, `test/` (Linux tests of the parts that need no Unreal), `third_party/` |
 | `mod/PalworldArchipelago/` | The Lua mod as installed in the game. Its `Scripts/` folder holds the code and the generated tables. |
 | `mod/test/` | The Lua test harness: the mod run against stand-ins for UE4SS, the game and the APConnector. `harness.lua` (the kit and the order the test files run in), `fakes.lua`, `fakes_map.lua` and `fakes_menus.lua` (the stand-ins), `helpers.lua`, and `tests/` (the test groups, a file per topic) |
@@ -258,13 +258,14 @@ never renumbered. A new option needs its class, a field in `PalworldOptions` (th
 `option_groups`, and `tools/gen_options_page.py` run again; so does any change to a docstring, a default or the
 APWorld's version. `options_presets` holds the ready-made sets.
 
-### `__init__.py`, `levels.py`, `map_plan.py`, `checks.py`: the logic
+### `__init__.py`, `levels.py`, `map_plan.py`, `checks.py`, `tracker.py`: the logic
 
-`PalworldWorld` is the world Archipelago builds for each Palworld player. Its methods live in four files: the steps
-Archipelago calls, the goals and the rules in `__init__.py`, and the rest in three base classes of it: `LevelModel` in
+`PalworldWorld` is the world Archipelago builds for each Palworld player. Its methods live in five files: the steps
+Archipelago calls, the goals and the rules in `__init__.py`, and the rest in four base classes of it: `LevelModel` in
 `levels.py` (the tuning numbers, each cut's levels and the level climb), `MapPlan` in `map_plan.py` (`plan_map`: the
 locks and pieces in the seed, and the route searches) and `CheckPlan` in `checks.py` (`plan_checks`, `check_counts`,
-and which checks and items the seed has: `wanted`, `pool_names`). Archipelago calls its methods in this order:
+and which checks and items the seed has: `wanted`, `pool_names`), and `TrackerRebuild` in `tracker.py` (below the
+list). Archipelago calls its methods in this order:
 
 1. `generate_early`: the seed's plan (the level cap, which locks are in the seed, whether mounts are
    needed). Bad options stop here with an `OptionError` that says what to change.
@@ -274,6 +275,13 @@ and which checks and items the seed has: `wanted`, `pool_names`). Archipelago ca
    onto one of the first checks.
 4. `set_rules`: each check's rule and the goal.
 5. `fill_slot_data`: what the mod receives.
+
+Universal Tracker runs steps 1 to 4 again on the player's machine to show which checks are in logic. Without the
+player's YAML it rebuilds the seed from the room's slot data: `TrackerRebuild` in `tracker.py`, a fourth base class,
+sets the options from slot data at the start of `generate_early` and, at its end, stops the rebuild if the plan it
+worked out (`plan_in_slot_data`: the cap, the locks beyond the goal, the research techs, the tables' Palworld
+version) differs from the room's. So every option that shapes the seed must be in `SLOT_DATA_OPTIONS`, which
+`test_tracker.py` checks.
 
 The heart of the logic is `max_level` (in `levels.py`): everyone reaches `FREE_LEVEL`, and each open lock whose Pals
 can be caught lifts the player to `LEVELS_PAST_PIECE` past its Pals' level. `level_ok`, `can_catch_at` (sphere tier =
@@ -700,7 +708,12 @@ Two Unreal paks, each built by hand in the Palworld Modding Kit on Windows; the 
   - `test_progression.py`: each goal's plan (cap, passes, Regions Beyond the Goal, Gear Logic, the points budget);
   - `test_areas.py`: Lock Size: areas;
   - `test_levels.py`: Lock Size: levels (passes in order, the flying pieces, a seed's tiers without a gap);
-  - `test_options.py`: refused options, and what reaches the mod's slot data.
+  - `test_options.py`: refused options, and what reaches the mod's slot data;
+  - `test_tracker.py`: a seed rebuilt from slot data alone, as Universal Tracker does it, has the same locations,
+    regions, slot data and logic as items arrive; a rebuild that differs stops.
+- `tools/ut_check.sh` runs Universal Tracker itself (its text mode) against a local room, with and without the YAML,
+  and compares its in-logic list with the seed's own at three steps. Run by hand: it needs a Universal Tracker
+  release file (`UT_APWORLD`).
 - `tools/test_generate.sh N` builds the `.apworld` as players get it and generates N seeds, checking each is
   beatable.
 - `tools/lua_harness.sh` runs the Lua mod's harness (`mod/test/harness.lua`), in CI too. It copies the mod to a
@@ -806,6 +819,7 @@ check that the version line (`[PalworldAP] loaded <version>`) is the build you t
 | Can't connect, or the connection drops | The UE4SS log's `[PalworldAP] status:` lines (connecting, socket, connected; or refused, with the reason) | `ap_bridge.cpp`, `wire_handlers`; for a secure (`wss://`) server, that `cacert.pem` is beside the mod |
 | An item or location has the wrong name or id | `data.py`: `_items()`, `_locations()`, and the name helpers (`shop_location`, `tech_item`, `region_pass`, `area_pass`) | `ap_data.lua` is generated from `data.py`; run `tools/gen_lua_data.py` after changing it. |
 | A check is in logic too early or too late, or a seed won't generate | `__init__.py`: the check's rule in `set_rules`, then the helper it uses (`can_get_pal`, `shop_ok` ... there; `level_ok` in `levels.py`); a generation error comes from `generate_early` and its steps (`plan_map` in `map_plan.py`, `check_counts` in `checks.py`) | The tuning constants at the top of `levels.py` (`FREE_LEVEL`, `LEVELS_PAST_PIECE`, `LEVELS_BELOW_PIECE`, `SPHERE_STEP`); the spoiler log's playthrough shows when each item was reachable |
+| Universal Tracker shows checks in logic that aren't, or won't load the seed | Its message: "differs from the room's in ..." or "has no option ..." comes from `check_tracker_rebuild` or `take_tracker_options` in `tracker.py` (the room was made by another Palworld APWorld) | `tools/ut_check.sh` against a test room; a new option must be in `SLOT_DATA_OPTIONS` (`__init__.py`) |
 | A Pal gift ends `result: fail ...`, or the game dies during one | UE4SS.log's `[APConnector] [pal]` lines: the last one names the step, and the step names the function in `pal_gift.cpp` | After a game update: "function not found" or "no such parameter" means a path or parameter name in `pal_gift.cpp` changed; a UE4SS header dump of the new version (UE4SS's Dump CXX Headers) shows the new one |
 | The world map shows the game's own picture or its dark fog | UE4SS.log's `[APConnector] [map]` lines: `hooked`, `Setup #n ... FAILED: <reason>`, `Setup gone` / `found Setup again` (`map_screen.cpp`) | `SETUP_PATH` in `map_screen.cpp` after a game update; `map_cpp=0` in config.txt turns it off; Lua's `AP_MapScreen` calls in `map_fog.lua` and `map_picture.lua` |
 | The map picture looks wrong (colours, rims, walls, borders) | `compose_field` in `image_territories.cpp` for the Territories map; `compose_chart` in `image_chart.cpp` and `compose_fog` in `image_fog.cpp` for `map_style=chart`; land and sea told apart in `image_land_sea.cpp` | What Lua sends it (`lockSpec`, `wallSpec` in `map_picture.lua`); reproduce it on Linux with `test/image_test.cpp` |
