@@ -59,6 +59,8 @@ Changes since v0.14.0 (a build that was never published; see below), as a player
 
 ### Other changes
 
+- Universal Tracker works without your YAML: it rebuilds the seed from the room's slot data, and refuses with a
+  message when the room was made by another Palworld APWorld. Tested with Universal Tracker 0.3.8 in its text mode.
 - A game started offline, in a world it has played a seed in, buys shop slots for that seed; their checks go when it
   connects.
 - An Area Pass's card shows its area's own ticket; traps that act at once show their tile on the debuff row, and a
@@ -77,6 +79,7 @@ Changes since v0.14.0 (a build that was never published; see below), as a player
 - `tools/cpp_tests.sh` runs the connector's Linux tests, as CI does; `tools/wall_region_variants.py` makes
   `wall_region_variants.lua` in this repository; `tools/probe/commands.txt` holds the probe's dump commands.
 - CI checks that `world_version` matches the mod's `VERSION`.
+- `tools/ut_check.sh` runs Universal Tracker against a local room and compares its in-logic list with the seed's.
 - The performance probe's history: it was added after the 2026-11-03 playtest (v0.11.x: about 818 wall pieces up,
   the mailbox and menus in use, connected) felt like a frame-rate drop that nothing had measured. The same build
   shared the controller and player lookups between the menus, the mailbox and the walls, wrote the save file only when

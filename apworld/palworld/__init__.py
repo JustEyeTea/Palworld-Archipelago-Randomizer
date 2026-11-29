@@ -17,6 +17,7 @@ from .game_data import GAME_VERSION
 from .levels import LEVELS_BY_LAYOUT, PALDECK_MARGIN, RELIC_LEVEL, TOWER_MARGIN, LevelModel
 from .map_plan import MapPlan
 from .options import Goal, LockSize, PalworldOptions, option_groups, options_presets
+from .tracker import TrackerRebuild
 
 WORLD_TREE_EVENT = "World Tree Boss Defeated"
 # The Lock Size option's values -> the cut of the map in data.LAYOUTS (an unknown value fails loudly, never a default).
@@ -43,8 +44,8 @@ class GoalRules(NamedTuple):
     win_rule: Callable[["PalworldWorld"], Rule]    # makes the rule of "Goal Complete"
 
 
-# The options sent to the mod in slot data ("options"): every option that shapes the seed or the game, so a tracker
-# can rebuild the seed from slot data alone.
+# The options sent to the mod in slot data ("options"): every option that shapes the seed or the game, so Universal
+# Tracker can rebuild the seed from slot data alone (tracker.py).
 SLOT_DATA_OPTIONS = (
     "goal", "tower_count", "paldeck_count", "relic_count", "relics_needed", "check_level",
     "area_locks", "lock_size", "beyond_goal", "gear_logic", "progressive_spheres",
@@ -73,7 +74,7 @@ class PalworldWeb(WebWorld):
                           "setup_en.md", "setup/en", ["JustEyeTea"])]
 
 
-class PalworldWorld(LevelModel, MapPlan, CheckPlan, World):
+class PalworldWorld(LevelModel, MapPlan, CheckPlan, TrackerRebuild, World):
     """Catch, build and fight across the Palpagos Islands, where every technology is a shop slot that may hold
     another player's item, and new regions open as Region Passes arrive from the multiworld."""
     game = "Palworld"
@@ -88,7 +89,9 @@ class PalworldWorld(LevelModel, MapPlan, CheckPlan, World):
 
     # The seed's plan: what generate_early works out, in the order its steps set it. Each step reads only what the
     # steps before it set, so moving a line between steps can change the seed. plan_map is in map_plan.py (MapPlan),
-    # plan_checks and check_counts in checks.py (CheckPlan), the level climb in levels.py (LevelModel).
+    # plan_checks and check_counts in checks.py (CheckPlan), the level climb in levels.py (LevelModel). Inside Universal
+    # Tracker without a YAML, generate_early first takes the options from slot data and last checks its plan against
+    # the room's (tracker.py, TrackerRebuild).
     #   generate_early  layout          the cut of the map (Lock Size): pieces, borders, passes, sources
     #                   levels          the levels that cut gives (Levels): towers, techs, each Pal
     #                   gear            Gear Logic is on
@@ -112,6 +115,7 @@ class PalworldWorld(LevelModel, MapPlan, CheckPlan, World):
     def generate_early(self) -> None:
         """The seed's plan, before anything is built: which cut of the map, the level cap, which locks are in the seed,
         and whether the options leave enough checks. Bad options stop here with an OptionError."""
+        self.take_tracker_options(SLOT_DATA_OPTIONS)
         o = self.options
         cut = LOCK_SIZE_LAYOUT[o.lock_size.value]
         self.layout = LAYOUTS[cut]
@@ -123,6 +127,7 @@ class PalworldWorld(LevelModel, MapPlan, CheckPlan, World):
         self.plan_map()
         self.plan_checks()
         self.check_counts()
+        self.check_tracker_rebuild()
 
     def plan_relics(self) -> None:
         """The relics in the pool (Relic Count, for a goal with relics; none otherwise) and how many of them win
@@ -486,28 +491,35 @@ class PalworldWorld(LevelModel, MapPlan, CheckPlan, World):
     # Slot data, the one definition of its keys. Two names appear twice with different meanings: options.check_level
     # and options.relics_needed are the player's settings, check_level and relics_needed what generation worked out.
     #   key                 holds                                                     read by
-    #   options             {option: value} for SLOT_DATA_OPTIONS; choices as numbers  the mod (main.lua)
-    #     .check_level      the Check Level Cap option (0 means auto)                 not the mod
-    #     .relics_needed    Relics Needed, a percentage of relics                     not the mod
+    #   options             {option: value} for SLOT_DATA_OPTIONS; choices as numbers  the mod (main.lua); UT
+    #     .check_level      the Check Level Cap option (0 means auto)                 UT
+    #     .relics_needed    Relics Needed, a percentage of relics                     UT
     #   relics              the number of relics in the pool                          not the mod
     #   relics_needed       the number of relics that win (a count)                   the mod (Relic Hunt goal)
-    #   check_level         the final cap: no check above this player level           not the mod
-    #   beyond_goal_areas   "|"-separated locks with a pass that is not in this seed  the mod
-    #   research_techs      ","-separated tech ids the mod leaves as normal research  the mod
-    #   game_version        the Palworld version the tables were made from            not the mod
+    #   check_level         the final cap: no check above this player level           UT's check
+    #   beyond_goal_areas   "|"-separated locks with a pass that is not in this seed  the mod; UT's check
+    #   research_techs      ","-separated tech ids the mod leaves as normal research  the mod; UT's check
+    #   game_version        the Palworld version the tables were made from            UT's check
     #   slot                this player's slot number                                 the mod
     #   seed                the seed's name; the mod keeps its per-seed state (items given) under it   the mod
+    # UT: Universal Tracker rebuilds the seed from these options without a YAML (take_tracker_options, tracker.py).
+    # UT's check: the rebuild must work these out the same as the room did (plan_in_slot_data, check_tracker_rebuild).
     def fill_slot_data(self) -> Dict[str, Any]:
         """What the mod receives: the options that shape the seed or the game, and what generation worked out (the
         key table above)."""
         return {"options": self.options.as_dict(*SLOT_DATA_OPTIONS),
                 "relics": self.relics, "relics_needed": self.relics_needed,
-                "check_level": self.cap,
-                "beyond_goal_areas": "|".join(self.beyond_goal_locks()),
-                "research_techs": ",".join(sorted(self.research_techs)),
-                "game_version": GAME_VERSION,
+                **self.plan_in_slot_data(),
                 "slot": self.player,
                 "seed": self.multiworld.seed_name}
+
+    def plan_in_slot_data(self) -> Dict[str, Any]:
+        """The slot data keys that generate_early works out from the options alone (the key table above), so a
+        rebuild by Universal Tracker must give the same ones (check_tracker_rebuild, tracker.py)."""
+        return {"check_level": self.cap,
+                "beyond_goal_areas": "|".join(self.beyond_goal_locks()),
+                "research_techs": ",".join(sorted(self.research_techs)),
+                "game_version": GAME_VERSION}
 
 
 # Each goal's row (GoalRules, near the top of this file), keyed by the Goal option's value. A row is read through

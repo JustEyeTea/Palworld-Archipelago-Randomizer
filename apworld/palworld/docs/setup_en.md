@@ -146,6 +146,10 @@ To move a game to another world, delete the `world=` line from its `save-<seed>-
 - **Glows.** With the art pak, a halo and a tall pillar of light mark the fast-travel statues near you that are still
   checks, and a burst of light round you marks each new item (its colour says progression, useful or filler). `glow=0`
   in `config.txt` turns them off.
+- **A tracker.** [Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases) shows which checks
+  are in logic. Put its `tracker.apworld` and `palworld.apworld` in your Archipelago folder's `custom_worlds`, open
+  Universal Tracker from the Launcher and connect with your slot name. It doesn't need your YAML: it rebuilds your
+  seed from the room. (Tested with Universal Tracker 0.3.8 in its text mode, not yet in its window.)
 - **The goal.** When you reach your goal (and are out of the boss's arena), a banner and a chat line say
   "Goal complete".
 

@@ -194,7 +194,9 @@ group("slot data", function()
     end
     expect(#builtMissing == 0, "every slot data key the mod builds is in SLOT.KEYS: " .. table.concat(builtMissing, ", "))
 
-    -- Every listed key (but the old names) is one the APWorld sends.
+    -- Every listed key (but the old names) is one the APWorld sends. Its top-level keys are the dicts these
+    -- functions return (__init__.py: fill_slot_data, which merges in plan_in_slot_data's).
+    local SLOT_DATA_BUILDERS = { "fill_slot_data", "plan_in_slot_data" }
     local sentOptions, sentTop = {}, {}
     local pyFiles = io.popen("ls apworld/palworld/*.py")
     for path in pyFiles:lines() do
@@ -202,9 +204,11 @@ group("slot data", function()
         for name in (text:match("SLOT_DATA_OPTIONS = (%b())") or ""):gmatch('"([%w_]+)"') do
             sentOptions[name] = true
         end
-        local body = text:match("def fill_slot_data%(self%).-return (%b{})")
-        for name in (body or ""):gmatch('"([%w_]+)":') do
-            sentTop[name] = true
+        for _, builder in ipairs(SLOT_DATA_BUILDERS) do
+            local body = text:match("def " .. builder .. "%(self%).-return (%b{})")
+            for name in (body or ""):gmatch('"([%w_]+)":') do
+                sentTop[name] = true
+            end
         end
     end
     pyFiles:close()
