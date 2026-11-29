@@ -114,6 +114,7 @@ LOCK_SIZE=levels LOCK_GRID=<level grid .npz> <AP venv python> tools/lock_model.p
 | `test_options_page.py` | `options.json` is current, the page's YAMLs are Archipelago's templates word for word, and each generates a beatable seed | no |
 | `lua_harness.sh` | the Lua mod's harness (`mod/test/harness.lua`), twice: plain, and with the probe and test tools on | no |
 | `cpp_tests.sh` | the APConnector's Linux tests (`cppmod/APConnector/test/`), built with g++, then `check_lua_api.sh`; CI runs the same script | no |
+| `ut_check.sh` | Universal Tracker (its text mode) against a local room, with or without the YAML: its in-logic list must match the seed's own at three steps (`ut_check.py` works out the answer); needs `UT_APWORLD`, a Universal Tracker release file | no |
 | `bridge_test.sh` | builds the connector's Archipelago bridge for Linux and runs it against a local room | no (needs the bridge's dependency clones in `DEPS`) |
 
 The Archipelago tools take `AP_DIR`, your Archipelago folder with its venv in `.venv`. Without it they look for
