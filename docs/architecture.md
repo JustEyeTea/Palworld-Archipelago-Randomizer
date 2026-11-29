@@ -276,12 +276,12 @@ list). Archipelago calls its methods in this order:
 4. `set_rules`: each check's rule and the goal.
 5. `fill_slot_data`: what the mod receives.
 
-Universal Tracker runs steps 1 to 4 again on the player's machine to show which checks are in logic. Without the
-player's YAML it rebuilds the seed from the room's slot data: `TrackerRebuild` in `tracker.py`, a fourth base class,
-sets the options from slot data at the start of `generate_early` and, at its end, stops the rebuild if the plan it
-worked out (`plan_in_slot_data`: the cap, the locks beyond the goal, the research techs, the tables' Palworld
-version) differs from the room's. So every option that shapes the seed must be in `SLOT_DATA_OPTIONS`, which
-`test_tracker.py` checks.
+Universal Tracker runs steps 1 to 4 again on the player's machine to show which checks are in logic. It never reads
+the player's YAML for this world (`ut_can_gen_without_yaml`): it rebuilds the seed from the room's slot data.
+`TrackerRebuild` in `tracker.py`, a fourth base class, sets the options from slot data at the start of
+`generate_early` and, at its end, stops the rebuild if the plan it worked out (`plan_in_slot_data`: the cap, the locks
+beyond the goal, the research techs, the tables' Palworld version) differs from the room's. So every option that
+shapes the seed must be in `SLOT_DATA_OPTIONS`, which `test_tracker.py` checks.
 
 The heart of the logic is `max_level` (in `levels.py`): everyone reaches `FREE_LEVEL`, and each open lock whose Pals
 can be caught lifts the player to `LEVELS_PAST_PIECE` past its Pals' level. `level_ok`, `can_catch_at` (sphere tier =
@@ -711,8 +711,8 @@ Two Unreal paks, each built by hand in the Palworld Modding Kit on Windows; the 
   - `test_options.py`: refused options, and what reaches the mod's slot data;
   - `test_tracker.py`: a seed rebuilt from slot data alone, as Universal Tracker does it, has the same locations,
     regions, slot data and logic as items arrive; a rebuild that differs stops.
-- `tools/ut_check.sh` runs Universal Tracker itself (its text mode) against a local room, with and without the YAML,
-  and compares its in-logic list with the seed's own at three steps. Run by hand: it needs a Universal Tracker
+- `tools/ut_check.sh` runs Universal Tracker itself (its text mode) against a local room and compares its in-logic
+  list with the seed's own at three steps. Run by hand: it needs a Universal Tracker
   release file (`UT_APWORLD`).
 - `tools/test_generate.sh N` builds the `.apworld` as players get it and generates N seeds, checking each is
   beatable.

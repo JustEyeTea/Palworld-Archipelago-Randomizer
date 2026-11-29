@@ -1,6 +1,6 @@
 """Universal Tracker without a YAML: the tracker rebuilds the player's seed from the seed's slot data (the options
-fill_slot_data sends, in __init__.py) instead of asking for the player's YAML. A real generation never reads this.
-PalworldWorld takes these from TrackerRebuild.
+fill_slot_data sends, in __init__.py). With ut_can_gen_without_yaml set it never reads a Palworld YAML, even one in its
+Players folder. A real generation never reads this. PalworldWorld takes these from TrackerRebuild.
 Tests: test_tracker.py (TestRebuildFromSlotData, TestRebuildRefusesAnotherSeed, TestSlotDataHasEveryOption)."""
 from typing import Any, Dict, Iterable, Optional
 
@@ -23,7 +23,8 @@ class TrackerRebuild:
     def take_tracker_options(self, option_names: Iterable[str]) -> None:
         """Inside Universal Tracker without a YAML: sets each named option to the seed's value from slot data, in place
         of the empty YAML's defaults. A seed whose slot data lacks one (made by an older APWorld) stops the rebuild
-        with the option's name, as a guess would show the player the wrong checks."""
+        with the option's name, as a guess would show the player the wrong checks. (That older APWorld, installed,
+        doesn't rebuild from slot data, so Universal Tracker reads the player's YAML again.)"""
         slot_data = self.tracker_slot_data()
         if slot_data is None:
             return
@@ -31,7 +32,7 @@ class TrackerRebuild:
         for name in option_names:
             if name not in sent:
                 raise ValueError(f"Palworld: the seed's slot data has no option {name}, so Universal Tracker can't "
-                                 f"rebuild it without a YAML; put your YAML in the tracker's Players folder")
+                                 f"rebuild it; install the Palworld APWorld the seed was made with")
             getattr(self.options, name).value = sent[name]
 
     def check_tracker_rebuild(self) -> None:

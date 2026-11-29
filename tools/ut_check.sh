@@ -3,8 +3,10 @@
 # step (0: nothing checked; then every check in logic at the step before) runs UT's text mode (--nogui --list) and
 # compares its list with the seed's own answer (ut_check.py). Exits 1 if any step differs.
 #   UT_APWORLD=<tracker.apworld> tools/ut_check.sh <yaml|yamlless> [seed]
-# yaml: the player's YAML is in UT's Players folder (UT's usual way). yamlless: the folder is empty, so UT must rebuild
-# the seed from slot data (apworld/palworld/tracker.py). UT_APWORLD is Universal Tracker's release file
+# yamlless: UT's Players folder is empty, so UT must rebuild the seed from slot data (apworld/palworld/tracker.py).
+# yaml: the player's YAML is in the Players folder too. UT ignores it for a world that sets ut_can_gen_without_yaml, as
+# Palworld does, so this shows a YAML there does no harm; it would test UT's reading of YAMLs only for an APWorld
+# without that flag. UT_APWORLD is Universal Tracker's release file
 # (github.com/FarisTheAncient/Archipelago, releases); AP_DIR as for the other tools. Archipelago's Players folder and
 # custom_worlds are put back as they were. Tests: none; it is itself a test, run by hand.
 set -euo pipefail
